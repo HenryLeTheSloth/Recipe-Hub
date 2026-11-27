@@ -1,5 +1,6 @@
 package com.recipehub.bowl;
 
+import com.recipehub.bowl.ai.BowlPromptLine;
 import com.recipehub.bowl.dto.BowlItemRequest;
 import com.recipehub.bowl.dto.BowlRequest;
 import com.recipehub.bowl.dto.BowlSummary;
@@ -85,6 +86,13 @@ public class BowlService {
     public Bowl requireOwned(Long userId, Long bowlId) {
         return bowls.findByIdAndUser_Id(bowlId, userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Không tìm thấy bát"));
+    }
+
+    /** Dòng gửi cho AI; nạp trong transaction vì review() chạy ngoài transaction. */
+    @Transactional(readOnly = true)
+    public List<BowlPromptLine> promptLines(Long userId, Long bowlId) {
+        return requireOwned(userId, bowlId).getItems().stream()
+                .map(i -> new BowlPromptLine(i.getIngredient().getName(), i.getQuantity(), i.getUnit())).toList();
     }
 
     private static String clean(String name) {
