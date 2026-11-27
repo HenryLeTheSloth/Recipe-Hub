@@ -155,7 +155,7 @@ Tìm theo nguyên liệu: `ingredientIds` = công thức chứa **tất cả** n
   ```
   Backend dò `ingredient` trong danh mục theo slug → gắn `ingredientId` (null nếu không thấy; nút "Áp dụng" bị tắt). "Áp dụng" làm ở frontend rồi lưu bát. JSON sai (sau khi bóc ```json fence) → gọi lại 1 lần → vẫn sai hoặc lỗi nhà cung cấp/timeout 30s → lưu `FAILED`, trả 502 `AI_UNAVAILABLE`. Thiếu API key → 503 `AI_NOT_CONFIGURED`.
 - "Tạo công thức từ bát này" → công thức DRAFT, title = tên bát, nguyên liệu và định lượng copy từ bát.
-- Nhà cung cấp mặc định: `gpt-oss-120b` qua Groq (`https://api.groq.com/openai`, model `openai/gpt-oss-120b`) hoặc OpenRouter; cấu hình qua env `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`. Đổi sang OpenAI trả phí/Ollama chỉ đổi env.
+- Nhà cung cấp mặc định: `gpt-oss-120b` qua Groq (`https://api.groq.com/openai/v1` — SDK openai-java của Spring AI 2.x cần base URL kèm `/v1`, model `openai/gpt-oss-120b`) hoặc OpenRouter; cấu hình qua env `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`. Đổi sang OpenAI trả phí/Ollama chỉ đổi env.
 
 ## 8. Ảnh
 
