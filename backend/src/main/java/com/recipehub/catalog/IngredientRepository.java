@@ -61,6 +61,18 @@ public interface IngredientRepository extends JpaRepository<Ingredient, Long> {
     @Query(nativeQuery = true, value = "update recipe_ingredients set ingredient_id = :tgt where ingredient_id = :src")
     void repointRecipeLines(Long src, Long tgt);
 
+    // Bát có cả hai: giữ dòng đích (định lượng do người dùng đặt), bỏ dòng nguồn; còn lại trỏ sang đích.
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            delete from bowl_items s where s.ingredient_id = :src
+              and exists (select 1 from bowl_items t where t.bowl_id = s.bowl_id and t.ingredient_id = :tgt)
+            """)
+    void dropBowlLinesDuplicatedByTarget(Long src, Long tgt);
+
+    @Modifying
+    @Query(nativeQuery = true, value = "update bowl_items set ingredient_id = :tgt where ingredient_id = :src")
+    void repointBowlLines(Long src, Long tgt);
+
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = "delete from ingredients where id = :src")
     void deleteNative(Long src);

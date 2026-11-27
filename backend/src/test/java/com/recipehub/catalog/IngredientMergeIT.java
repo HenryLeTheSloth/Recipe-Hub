@@ -1,6 +1,8 @@
 package com.recipehub.catalog;
 
 import com.recipehub.TestcontainersConfiguration;
+import com.recipehub.bowl.Bowl;
+import com.recipehub.bowl.BowlRepository;
 import com.recipehub.common.ApiException;
 import com.recipehub.common.ErrorCode;
 import com.recipehub.recipe.Recipe;
@@ -33,6 +35,7 @@ class IngredientMergeIT {
     @Autowired RecipeRepository recipes;
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired BowlRepository bowls;
     @MockitoBean MailService mail;
 
     String x;
@@ -86,6 +89,28 @@ class IngredientMergeIT {
         assertThat((BigDecimal) rows.getFirst().get("quantity")).isEqualByComparingTo("300");
         assertThat(jdbc.queryForObject("select note from recipe_ingredients where recipe_id = ?", String.class, id))
                 .as("dòng nguồn không mất").isEqualTo("thêm 200 g");
+    }
+
+    @Test
+    void mergeRepointsBowlItems() {
+        Long only = bowl("b1", src, "200");
+        Long both = bowl("b2", src, "200", tgt, "300");
+        service.merge(src.getId(), tgt.getId());
+        assertThat(jdbc.queryForList("select ingredient_id, quantity from bowl_items where bowl_id = ?", only))
+                .singleElement().satisfies(m -> assertThat(((Number) m.get("ingredient_id")).longValue()).isEqualTo(tgt.getId()));
+        var rows = jdbc.queryForList("select ingredient_id, quantity from bowl_items where bowl_id = ?", both);
+        assertThat(rows).singleElement().satisfies(m -> {
+            assertThat(((Number) m.get("ingredient_id")).longValue()).isEqualTo(tgt.getId());
+            assertThat((BigDecimal) m.get("quantity")).isEqualByComparingTo("300");
+        });
+    }
+
+    Long bowl(String name, Object... ingredientAndQty) {
+        Bowl b = new Bowl(author, name);
+        for (int i = 0; i < ingredientAndQty.length; i += 2) {
+            b.addItem((Ingredient) ingredientAndQty[i], new BigDecimal((String) ingredientAndQty[i + 1]), Unit.G);
+        }
+        return bowls.save(b).getId();
     }
 
     @Test
