@@ -53,6 +53,13 @@ public class BowlController {
         return service.update(actor, id, r);
     }
 
+    @PostMapping("/{id}/recipe")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('AI_BOWL_USE') and hasAuthority('RECIPE_WRITE')")
+    public BowlService.RecipeRef toRecipe(@AuthenticationPrincipal AppUserDetails actor, @PathVariable Long id) {
+        return service.toRecipe(actor, id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AppUserDetails actor, @PathVariable Long id) {

@@ -35,6 +35,12 @@ class BowlControllerTest {
     }
 
     @Test
+    @WithMockUser(authorities = "AI_BOWL_USE")
+    void toRecipeAlsoRequiresRecipeWrite() {
+        assertThat(mvc.post().uri("/api/bowls/1/recipe").with(csrf()).exchange()).hasStatus(403);
+    }
+
+    @Test
     void anonymousIs401() {
         assertThat(mvc.get().uri("/api/bowls").exchange()).hasStatus(401);
     }

@@ -10,6 +10,10 @@ import com.recipehub.catalog.IngredientRepository;
 import com.recipehub.catalog.IngredientStatus;
 import com.recipehub.common.ApiException;
 import com.recipehub.common.ErrorCode;
+import com.recipehub.recipe.Difficulty;
+import com.recipehub.recipe.RecipeService;
+import com.recipehub.recipe.dto.RecipeIngredientRequest;
+import com.recipehub.recipe.dto.RecipeRequest;
 import com.recipehub.user.AppUserDetails;
 import com.recipehub.user.UserRepository;
 import java.text.Normalizer;
@@ -30,13 +34,18 @@ public class BowlService {
     private final AiReviewRepository reviews;
     private final IngredientRepository ingredients;
     private final UserRepository users;
+    private final RecipeService recipes;
+
+    public record RecipeRef(Long id, String slug) {
+    }
 
     public BowlService(BowlRepository bowls, AiReviewRepository reviews, IngredientRepository ingredients,
-                       UserRepository users) {
+                       UserRepository users, RecipeService recipes) {
         this.bowls = bowls;
         this.reviews = reviews;
         this.ingredients = ingredients;
         this.users = users;
+        this.recipes = recipes;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +102,19 @@ public class BowlService {
     public List<BowlPromptLine> promptLines(Long userId, Long bowlId) {
         return requireOwned(userId, bowlId).getItems().stream()
                 .map(i -> new BowlPromptLine(i.getIngredient().getName(), i.getQuantity(), i.getUnit())).toList();
+    }
+
+    /** Bản nháp công thức từ các dòng bát; người dùng tự viết bước rồi gửi duyệt. */
+    public RecipeRef toRecipe(AppUserDetails actor, Long bowlId) {
+        Bowl bowl = requireOwned(actor.id(), bowlId);
+        if (bowl.getItems().isEmpty()) throw new ApiException(ErrorCode.BOWL_EMPTY, "Bát đang trống");
+        String title = bowl.getName().length() < 3 ? "Món từ " + bowl.getName() : bowl.getName();
+        var lines = bowl.getItems().stream()
+                .map(i -> new RecipeIngredientRequest(i.getIngredient().getId(), i.getQuantity(), i.getUnit(), null))
+                .toList();
+        var r = recipes.create(actor, new RecipeRequest(title, null, null, 2, 0, 0, Difficulty.EASY, null,
+                Set.of(), lines, List.of()));
+        return new RecipeRef(r.id(), r.slug());
     }
 
     private static String clean(String name) {

@@ -56,7 +56,7 @@ class BowlServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BowlService(bowls, reviews, ingredients, users);
+        service = new BowlService(bowls, reviews, ingredients, users, null);
         ReflectionTestUtils.setField(owner, "id", 7L);
         ReflectionTestUtils.setField(bowl, "id", 1L);
     }
