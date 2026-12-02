@@ -185,6 +185,29 @@ class BowlReviewServiceTest {
     }
 
     @Test
+    void parallelReviewBySameUserIsRejectedSoQuotaCannotBeBypassed() throws Exception {
+        ready();
+        var inCall = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        when(reviewer.review(lines)).then(inv -> {
+            inCall.countDown();
+            release.await();
+            return new AiCallResult(result(), "m", 1, 1);
+        });
+        when(reviews.save(any())).then(returnsFirstArg());
+        var svc = service();
+        var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> svc.review(actor, 1L));
+        inCall.await();
+
+        assertThatThrownBy(() -> svc.review(actor, 1L)).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.AI_BUSY));
+
+        release.countDown();
+        assertThat(first.get().status()).isEqualTo(AiReviewStatus.SUCCESS);
+        assertThat(svc.review(actor, 1L).status()).isEqualTo(AiReviewStatus.SUCCESS); // khóa đã nhả
+    }
+
+    @Test
     void othersBowlIsNotFound() {
         when(bowlService.promptLines(7L, 1L)).thenThrow(new ApiException(ErrorCode.NOT_FOUND, "x"));
         when(bowlService.requireOwned(7L, 1L)).thenThrow(new ApiException(ErrorCode.NOT_FOUND, "x"));

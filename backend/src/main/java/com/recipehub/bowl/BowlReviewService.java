@@ -22,7 +22,9 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,6 +46,7 @@ public class BowlReviewService {
     // Một executor sống suốt app: close() của executor tạo mỗi lần sẽ chờ lời gọi AI chạy xong, vô hiệu hóa timeout.
     private static final ExecutorService AI_CALLS = Executors.newVirtualThreadPerTaskExecutor();
 
+    private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
     private final BowlService bowlService;
     private final BowlRepository bowls;
     private final AiReviewRepository reviews;
@@ -78,16 +81,28 @@ public class BowlReviewService {
         if (apiKey == null || apiKey.isBlank() || apiKey.equals("not-set")) {
             throw new ApiException(ErrorCode.AI_NOT_CONFIGURED, "Tính năng AI chưa được cấu hình");
         }
-        // ponytail: đếm rồi mới gọi, hai lần bấm cùng lúc ở lượt 20 có thể lọt thành 21; cần khóa theo user nếu quan trọng
-        if (used(actor.id()) >= dailyLimit) {
-            throw new ApiException(ErrorCode.AI_QUOTA_EXCEEDED, "Bạn đã dùng hết " + dailyLimit + " lượt AI hôm nay");
+        // Đếm rồi mới lưu nên phải chặn gọi song song, không thì bắn N request cùng lúc vượt hạn mức N lần.
+        // ponytail: khóa trong bộ nhớ, chỉ đúng khi chạy 1 instance; nhiều instance thì khóa theo user ở DB.
+        if (!inFlight.add(actor.id())) {
+            throw new ApiException(ErrorCode.AI_BUSY, "AI đang nhận xét một bát của bạn, đợi xong rồi thử lại");
         }
+        try {
+            if (used(actor.id()) >= dailyLimit) {
+                throw new ApiException(ErrorCode.AI_QUOTA_EXCEEDED, "Bạn đã dùng hết " + dailyLimit + " lượt AI hôm nay");
+            }
+            return callAndSave(actor, bowlId, lines);
+        } finally {
+            inFlight.remove(actor.id());
+        }
+    }
+
+    private AiReviewView callAndSave(AppUserDetails actor, Long bowlId, List<BowlPromptLine> lines) {
         AiCallResult call;
         try {
             call = CompletableFuture.supplyAsync(() -> reviewer.review(lines), AI_CALLS)
                     .get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException | ExecutionException e) {
-            log.warn("AI review failed for bowl {}: {}", bowlId, e instanceof ExecutionException ? e.getCause() : e.toString());
+            log.warn("AI review failed for bowl {}", bowlId, e instanceof ExecutionException ? e.getCause() : e);
             reviews.save(AiReview.failed(bowls.getReferenceById(bowlId), users.getReferenceById(actor.id())));
             throw new ApiException(ErrorCode.AI_UNAVAILABLE, "AI đang bận hoặc trả lời không hợp lệ, thử lại sau");
         } catch (InterruptedException e) {
