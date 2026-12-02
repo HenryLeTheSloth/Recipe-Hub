@@ -28,11 +28,23 @@ spring:
   mail:
     host: localhost
     port: 1025
+  ai:
+    openai:
+      # SDK openai-java cần base-url kèm /v1 (Groq: …/openai/v1, OpenRouter: https://openrouter.ai/api/v1)
+      base-url: ${AI_BASE_URL:https://api.groq.com/openai/v1}
+      api-key: ${AI_API_KEY:not-set}
+      chat:
+        model: ${AI_MODEL:openai/gpt-oss-120b}
+        temperature: 0.3
+        max-retries: 1 # app.ai.timeout bao cả lần thử lại
 
 app:
   frontend-url: http://localhost:5173
   storage:
     dir: uploads
+  ai:
+    daily-limit: 20
+    timeout: 30s
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

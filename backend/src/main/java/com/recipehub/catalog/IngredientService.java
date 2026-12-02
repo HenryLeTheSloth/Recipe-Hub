@@ -86,7 +86,7 @@ public class IngredientService {
                 i.getStatus());
     }
 
-    /** Gộp source vào target (trùng tên/biến thể); mọi công thức dùng source chuyển sang target. */
+    /** Gộp source vào target (trùng tên/biến thể); mọi công thức và bát dùng source chuyển sang target. */
     @Transactional
     public void merge(Long sourceId, Long targetId) {
         if (sourceId.equals(targetId)) throw new ApiException(ErrorCode.VALIDATION_ERROR, "Không thể gộp vào chính nó");
@@ -96,6 +96,8 @@ public class IngredientService {
         repo.foldDuplicateLinesIntoTargetNote(sourceId, targetId);
         repo.dropRecipeLinesDuplicatedByTarget(sourceId, targetId);
         repo.repointRecipeLines(sourceId, targetId);
+        repo.dropBowlLinesDuplicatedByTarget(sourceId, targetId);
+        repo.repointBowlLines(sourceId, targetId);
         repo.deleteNative(sourceId);
     }
 }
