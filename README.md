@@ -19,6 +19,9 @@ cd frontend && npm install && npm run dev # http://localhost:5173
 
 Email (xác thực tài khoản, quên mật khẩu) xem tại Mailpit: http://localhost:8025
 
+Lần chạy đầu tự nạp 6 công thức mẫu (`backend/src/main/resources/db/demo`). Khi deploy thật, đặt
+`SPRING_FLYWAY_LOCATIONS=classpath:db/migration` để không nạp chúng.
+
 ## Test
 
 ```bash

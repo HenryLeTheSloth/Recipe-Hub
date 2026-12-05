@@ -25,6 +25,9 @@ spring:
   session:
     jdbc:
       initialize-schema: never
+  flyway:
+    # db/demo: vài công thức mẫu cho máy dev. Production đặt SPRING_FLYWAY_LOCATIONS=classpath:db/migration
+    locations: classpath:db/migration,classpath:db/demo
   mail:
     host: localhost
     port: 1025
